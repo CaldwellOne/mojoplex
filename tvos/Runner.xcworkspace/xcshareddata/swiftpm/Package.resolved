@@ -4,9 +4,9 @@
     {
       "identity" : "mpv-build",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/edde746/mpv-build",
+      "location" : "https://github.com/CaldwellOne/mpv-build",
       "state" : {
-        "revision" : "6dbda06021b128b7adc30161bf7870977e575135"
+        "revision" : "b7d67915219ce32ad97cfb8547ab6d7942f5da66"
       }
     }
   ],

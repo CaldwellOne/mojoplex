@@ -1213,10 +1213,10 @@
 /* Begin XCRemoteSwiftPackageReference section */
 		CEE842A5A25923620300AB90 /* XCRemoteSwiftPackageReference "mpv-build" */ = {
 			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/edde746/mpv-build";
+			repositoryURL = "https://github.com/CaldwellOne/mpv-build";
 			requirement = {
 				kind = revision;
-				revision = 6dbda06021b128b7adc30161bf7870977e575135;
+				revision = b7d67915219ce32ad97cfb8547ab6d7942f5da66;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

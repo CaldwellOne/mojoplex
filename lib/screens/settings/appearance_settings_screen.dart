@@ -26,6 +26,9 @@ import 'home_rows_sheet.dart';
 import 'settings_utils.dart';
 import 'theme_settings_screen.dart';
 
+
+const bool mojoShowAppIconPicker = false;
+
 class AppearanceSettingsScreen extends StatelessWidget {
   const AppearanceSettingsScreen({super.key});
 
@@ -48,7 +51,8 @@ class AppearanceSettingsScreen extends StatelessWidget {
           title: t.settings.display,
           children: [
             _themeSelector(),
-            if (AppIconSetting.isShown(context)) const AppIconSetting(),
+            // MojoPlex: no app icon picker; the alternate icons are Plezy's (TRADEMARKS.md).
+            if (mojoShowAppIconPicker && AppIconSetting.isShown(context)) const AppIconSetting(),
             if (PlatformDetector.isAutomotive()) _displayScaleSelector(),
             if (Platform.isAndroid) _visualEffectsSelector(context),
           ],

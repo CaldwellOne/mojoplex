@@ -104,7 +104,7 @@ void main() {
     return null;
   }
 
-  group('Appearance entry', () {
+  group('Appearance entry', skip: 'MojoPlex hides the app icon picker (Plezy icons)', () {
     /// Settings > Appearance as the app shows it: pushed over Settings, below
     /// the app's input-mode tracker.
     Future<void> pumpAppearance(WidgetTester tester, SupporterService supporter, AppIconService appIcons) async {

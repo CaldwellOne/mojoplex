@@ -56,7 +56,7 @@
 			<string>com.caldwellone.mojoplex.play</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>plezy</string>
+				<string>mojoplex</string>
 			</array>
 		</dict>
 	</array>
