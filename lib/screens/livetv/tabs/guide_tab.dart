@@ -36,6 +36,8 @@ import '../../../widgets/app_menu.dart';
 import '../../../widgets/clickable_cursor.dart';
 import '../../../widgets/optimized_media_image.dart';
 import '../livetv_styles.dart';
+import '../../../services/mojo/mojo_channel_speeds.dart';
+import '../mojo_category_screen.dart' show mojoSpeedServerOf;
 
 class GuideTab extends StatefulWidget {
   final List<LiveTvChannel> channels;
@@ -1571,6 +1573,7 @@ class GuideTabState extends State<GuideTab>
     final multiServer = context.read<MultiServerProvider>();
     final serverId = serverIdOrNull(channel.serverId);
     final client = serverId == null ? null : multiServer.getClientForServer(serverId);
+    unawaited(MojoSpeedsStore.instance.ensureLoaded(mojoSpeedServerOf(client)));
 
     return _GuideFocusSelector(
       valueListenable: _focusSnapshot,
@@ -1970,6 +1973,34 @@ class _ChannelCellState extends State<_ChannelCell> {
                             : widget.fallbackBuilder(),
                       ),
                       if (showAction) AppIcon(Symbols.play_arrow_rounded, size: 32, color: contentColor),
+                      Positioned(
+                        bottom: 0,
+                        left: 0,
+                        right: 0,
+                        child: IgnorePointer(
+                          child: ValueListenableBuilder<int>(
+                            valueListenable: MojoSpeedsStore.instance.revision,
+                            builder: (context, _, _) {
+                              final speed = MojoSpeedsStore.instance.label(
+                                mojoSpeedServerOf(widget.client),
+                                widget.channel.number,
+                                widget.channel.title,
+                              );
+                              if (speed.isEmpty) return const SizedBox.shrink();
+                              return Text(
+                                speed,
+                                maxLines: 1,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: mojoSpeedGreen,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
                       if (widget.isFavorite)
                         Positioned(
                           top: 2,

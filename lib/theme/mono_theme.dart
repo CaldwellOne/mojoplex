@@ -91,6 +91,16 @@ class MonoPalette {
   // screen; the character is in the tint and the accent. Every accent clears
   // 4.5:1 against bg and surface, because primary is also used as text.
 
+  /// MojoPlex: warm brown with cream text and a copper accent, the icon's colours.
+  static const mojo = MonoPalette(
+    bg: Color(0xFF1A1310),
+    surface: Color(0xFF261C17),
+    outline: Color(0x1FF6EFE6),
+    text: Color(0xFFF6EFE6),
+    textMuted: Color(0xA3F6EFE6),
+    accent: Color(0xFFD68E54),
+  );
+
   /// Warm charcoal with the brand orange.
   static const ember = MonoPalette(
     bg: Color(0xFF14110F),

@@ -15,7 +15,10 @@ import '../../../mixins/item_updatable.dart';
 import '../../../mixins/watch_state_aware.dart';
 import '../../../services/settings_service.dart';
 import '../../../utils/deletion_notifier.dart';
+import '../../../utils/home_row_layout.dart';
 import '../../../utils/hub_icons.dart';
+import '../../../widgets/overlay_sheet.dart';
+import '../../settings/home_rows_sheet.dart';
 import '../../../utils/media_event_keys.dart';
 import '../../../utils/platform_detector.dart';
 import '../../../utils/provider_extensions.dart';
@@ -27,6 +30,12 @@ import '../../../widgets/tv_browse_rail.dart';
 import '../../../widgets/tv_spotlight_scaffold.dart';
 import '../../main_screen.dart';
 import 'base_library_tab.dart';
+
+/// MojoPlex: implemented by the Recommended tab so the library toolbar can
+/// open its row arranger.
+abstract interface class RecommendedRowsArranger {
+  void openArrangeSheet();
+}
 
 /// Recommended tab for library screen
 /// Shows library-specific hubs and recommendations, including dedicated Continue Watching
@@ -48,7 +57,32 @@ class LibraryRecommendedTab extends BaseLibraryTab<MediaHub> {
 }
 
 class _LibraryRecommendedTabState extends BaseLibraryTabState<MediaHub, LibraryRecommendedTab>
-    with ItemUpdatable, WatchStateAware, DeletionAware, DeletionMirrorsWatchState {
+    with ItemUpdatable, WatchStateAware, DeletionAware, DeletionMirrorsWatchState
+    implements RecommendedRowsArranger {
+  StringListPref get _orderPref => SettingsService.libraryRowOrderPref(widget.library.globalKey);
+  StringListPref get _hiddenPref => SettingsService.libraryRowHiddenPref(widget.library.globalKey);
+
+  /// The server's hubs with this library's saved order and hidden rows applied.
+  List<MediaHub> _arranged(List<MediaHub> hubs) {
+    final svc = SettingsService.instance;
+    return applyHomeRowLayout(hubs, svc.read(_orderPref), svc.read(_hiddenPref).toSet());
+  }
+
+  @override
+  void openArrangeSheet() {
+    OverlaySheetController.showAdaptive(
+      context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => HomeRowsSheet(
+        hubs: List.of(items),
+        orderPref: _orderPref,
+        hiddenPref: _hiddenPref,
+        title: '${widget.library.title} rows',
+      ),
+    );
+  }
+
   /// Navigation belongs to the rendered hub snapshot, never an in-flight load.
   final Map<String, GlobalKey<HubSectionState>> _hubKeysByIdentity = {};
   final _tvBrowseRailKey = GlobalKey<TvBrowseRailState>();
@@ -260,8 +294,9 @@ class _LibraryRecommendedTabState extends BaseLibraryTabState<MediaHub, LibraryR
       });
       return;
     }
-    if (items.isNotEmpty) {
-      _keysForHubs(items).first.currentState?.requestFocusAt(0);
+    final shown = _arranged(items);
+    if (shown.isNotEmpty) {
+      _keysForHubs(shown).first.currentState?.requestFocusAt(0);
     }
   }
 
@@ -274,6 +309,13 @@ class _LibraryRecommendedTabState extends BaseLibraryTabState<MediaHub, LibraryR
 
   @override
   Widget buildContent(List<MediaHub> items) {
+    return SettingsBuilder(
+      prefs: [_orderPref, _hiddenPref],
+      builder: (context) => _buildArrangedContent(_arranged(items)),
+    );
+  }
+
+  Widget _buildArrangedContent(List<MediaHub> items) {
     final hubKeys = _keysForHubs(items);
 
     if (PlatformDetector.isTV()) {

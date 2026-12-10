@@ -13,6 +13,7 @@ import '../../widgets/focused_scroll_scaffold.dart';
 import '../../widgets/focusable_list_tile.dart';
 import '../../widgets/setting_tile.dart';
 import '../../widgets/settings_section.dart';
+import '../../utils/dialogs.dart';
 import 'seerr_connect_screen.dart';
 import 'seerr_settings_screen.dart';
 import 'tracker_service_info.dart';
@@ -40,6 +41,42 @@ class ServicesSettingsScreen extends StatelessWidget {
               ),
             ),
             SettingsGroup(children: [for (final info in TrackerServiceInfo.all) _TrackerHubRow(info), _seerr()]),
+            // MojoPlex: optional download queues shown on the Requests screen.
+            SettingsGroup(
+              title: 'Downloads (optional)',
+              children: [
+                _ArrTextTile(
+                  pref: SettingsService.sonarrUrl,
+                  icon: Symbols.tv_rounded,
+                  title: 'Sonarr address',
+                  hint: 'http://host:8989',
+                  emptyText: 'Not set',
+                ),
+                _ArrTextTile(
+                  pref: SettingsService.sonarrApiKey,
+                  icon: Symbols.key_rounded,
+                  title: 'Sonarr API key',
+                  hint: 'Settings > General in Sonarr',
+                  emptyText: 'Not set',
+                  secret: true,
+                ),
+                _ArrTextTile(
+                  pref: SettingsService.radarrUrl,
+                  icon: Symbols.movie_rounded,
+                  title: 'Radarr address',
+                  hint: 'http://host:7878',
+                  emptyText: 'Not set',
+                ),
+                _ArrTextTile(
+                  pref: SettingsService.radarrApiKey,
+                  icon: Symbols.key_rounded,
+                  title: 'Radarr API key',
+                  hint: 'Settings > General in Radarr',
+                  emptyText: 'Not set',
+                  secret: true,
+                ),
+              ],
+            ),
             if (DiscordRPCService.isAvailable)
               SettingsGroup(
                 title: t.services.integrations,
@@ -120,6 +157,50 @@ class _ServiceHubRow extends StatelessWidget {
       subtitle: Text(username != null ? t.services.connectedAs(username: username!) : t.services.notConnected),
       trailing: const AppIcon(Symbols.chevron_right_rounded, fill: 1),
       onTap: onTap,
+    );
+  }
+}
+
+/// MojoPlex: one text setting (address or API key). Keys are never shown.
+class _ArrTextTile extends StatelessWidget {
+  final StringPref pref;
+  final IconData icon;
+  final String title;
+  final String hint;
+  final String emptyText;
+  final bool secret;
+
+  const _ArrTextTile({
+    required this.pref,
+    required this.icon,
+    required this.title,
+    required this.hint,
+    required this.emptyText,
+    this.secret = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<String>(
+      valueListenable: SettingsService.instance.listenable(pref),
+      builder: (context, value, _) => FocusableListTile(
+        leading: AppIcon(icon, fill: 1),
+        title: Text(title),
+        subtitle: Text(value.isEmpty ? emptyText : (secret ? 'Saved' : value)),
+        trailing: const AppIcon(Symbols.chevron_right_rounded, fill: 1),
+        onTap: () async {
+          final text = await showTextInputDialog(
+            context,
+            title: title,
+            labelText: title,
+            hintText: hint,
+            initialValue: secret ? null : value,
+            allowEmpty: true,
+            obscureText: secret,
+          );
+          if (text != null) await SettingsService.instance.write(pref, text.trim());
+        },
+      ),
     );
   }
 }

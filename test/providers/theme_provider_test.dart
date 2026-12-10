@@ -298,10 +298,9 @@ void main() {
         final p = _provider(supporter);
         await Future.delayed(Duration.zero);
 
-        expect(p.themeMode, settings.ThemeMode.system);
-        expect(p.materialThemeMode, material.ThemeMode.system);
-        expect(identical(p.lightTheme, monoTheme(MonoPalette.light)), isTrue);
-        expect(identical(p.darkTheme, monoTheme(MonoPalette.dark)), isTrue);
+        expect(p.themeMode, settings.ThemeMode.mojo);
+        expect(p.materialThemeMode, material.ThemeMode.dark);
+        expect(p.darkTheme.scaffoldBackgroundColor, MonoPalette.mojo.bg);
         expect(svc.read(settings.SettingsService.themeMode), mode);
         expect(svc.read(settings.SettingsService.customThemePalette), _custom);
         expect(p.lockedStoredThemeMode, mode);
@@ -340,7 +339,7 @@ void main() {
       await supporter.init();
 
       expect(supporter.isUnlocked, isFalse);
-      expect(p.themeMode, settings.ThemeMode.system);
+      expect(p.themeMode, settings.ThemeMode.mojo);
       expect(svc.read(settings.SettingsService.themeMode), settings.ThemeMode.glacier);
     });
 
@@ -359,7 +358,7 @@ void main() {
       // Another locked perk paints the same System, but the saved choice moved.
       await svc.write(settings.SettingsService.themeMode, settings.ThemeMode.forest);
       expect(notified, 1);
-      expect(p.themeMode, settings.ThemeMode.system);
+      expect(p.themeMode, settings.ThemeMode.mojo);
       expect(p.lockedStoredThemeMode, settings.ThemeMode.forest);
 
       // Custom with nothing saved would paint System even if unlocked.
@@ -379,7 +378,7 @@ void main() {
       final svc = await _store(settings.ThemeMode.forest);
       final p = _provider(_supporter(SupporterAvailability.hidden));
       await Future.delayed(Duration.zero);
-      expect(p.themeMode, settings.ThemeMode.system);
+      expect(p.themeMode, settings.ThemeMode.mojo);
       expect(svc.read(settings.SettingsService.themeMode), settings.ThemeMode.forest);
 
       await p.setThemeMode(settings.ThemeMode.oled);
@@ -391,7 +390,7 @@ void main() {
       await _store(settings.ThemeMode.custom);
       final p = _provider();
       await Future.delayed(Duration.zero);
-      expect(p.themeMode, settings.ThemeMode.system);
+      expect(p.themeMode, settings.ThemeMode.mojo);
       expect(p.customPalette, isNull);
     });
 
@@ -457,9 +456,9 @@ void main() {
         final p = _provider(_supporter(SupporterAvailability.purchasable));
         await Future.delayed(Duration.zero);
 
-        expect(p.themeMode, settings.ThemeMode.oled);
+        expect(p.themeMode, settings.ThemeMode.mojo);
         expect(p.materialThemeMode, material.ThemeMode.dark);
-        expect(p.darkTheme.scaffoldBackgroundColor, MonoPalette.oled.bg);
+        expect(p.darkTheme.scaffoldBackgroundColor, MonoPalette.mojo.bg);
         expect(p.lockedStoredThemeMode, settings.ThemeMode.glacier);
         expect(svc.read(settings.SettingsService.themeMode), settings.ThemeMode.glacier);
       });
@@ -469,7 +468,7 @@ void main() {
         final p = _provider();
         await Future.delayed(Duration.zero);
 
-        expect(p.themeMode, settings.ThemeMode.oled);
+        expect(p.themeMode, settings.ThemeMode.mojo);
         expect(p.lockedStoredThemeMode, isNull);
       });
 
@@ -479,7 +478,7 @@ void main() {
         await Future.delayed(Duration.zero);
 
         final startup = ThemeProvider.resolveStored(svc, unlocked: false);
-        expect(startup.mode, settings.ThemeMode.oled);
+        expect(startup.mode, settings.ThemeMode.mojo);
         expect(startup.mode, p.themeMode);
         expect(ThemeProvider.materialThemeModeFor(startup.palette), p.materialThemeMode);
         expect(identical(ThemeProvider.darkThemeFor(startup.palette), p.darkTheme), isTrue);

@@ -17,6 +17,7 @@ import '../../models/livetv_program.dart';
 import '../../mixins/refreshable.dart';
 import '../../mixins/tab_navigation_mixin.dart';
 import '../../providers/multi_server_provider.dart';
+import '../../services/mojo/mojo_channel_dedupe.dart';
 import '../../services/settings_service.dart';
 import '../../widgets/settings_builder.dart';
 import '../../utils/app_logger.dart';
@@ -32,16 +33,21 @@ import '../libraries/state_messages.dart';
 import 'guide_search_sheet.dart';
 import 'live_tv_server_iteration.dart';
 import 'reorder_favorites_sheet.dart';
+import 'tabs/categories_tab.dart';
 import 'tabs/guide_tab.dart';
 import 'tabs/recordings_tab.dart';
 import 'tabs/whats_on_tab.dart';
 
 typedef _FavoriteScope = ({String source, String storeKey, FavoriteChannelPersistenceMode mode});
 
-enum LiveTvTab { guide, whatsOn, recordings }
+enum LiveTvTab { guide, categories, whatsOn, recordings }
 
 class LiveTvScreen extends StatefulWidget {
-  const LiveTvScreen({super.key});
+  /// MojoPlex: open on the Categories tab (Guide second). Tests pass false
+  /// to keep upstream's Guide-first layout.
+  final bool openOnCategories;
+
+  const LiveTvScreen({super.key, this.openOnCategories = true});
 
   @override
   State<LiveTvScreen> createState() => _LiveTvScreenState();
@@ -51,9 +57,11 @@ class _LiveTvScreenState extends State<LiveTvScreen>
     with TickerProviderStateMixin, TabNavigationMixin
     implements FocusableTab, ManualRefreshable {
   final _guideTabFocusNode = FocusNode(debugLabel: 'tab_chip_guide');
+  final _categoriesTabFocusNode = FocusNode(debugLabel: 'tab_chip_categories');
   final _whatsOnTabFocusNode = FocusNode(debugLabel: 'tab_chip_whats_on');
   final _recordingsTabFocusNode = FocusNode(debugLabel: 'tab_chip_recordings');
   final _guideTabKey = GlobalKey<GuideTabState>();
+  final _categoriesTabKey = GlobalKey<CategoriesTabState>();
   final _whatsOnTabKey = GlobalKey<WhatsOnTabState>();
   final _recordingsTabKey = GlobalKey<RecordingsTabState>();
 
@@ -64,7 +72,10 @@ class _LiveTvScreenState extends State<LiveTvScreen>
   /// Visible tabs in the current session. What's On is included only when a
   /// Live TV server is Plex (the only backend with Live TV hubs), Recordings
   /// only when at least one Live TV server has `liveTvDvr` capability.
-  List<LiveTvTab> _visibleTabs = [LiveTvTab.guide];
+  // MojoPlex: Categories is the first (default) tab.
+  late List<LiveTvTab> _visibleTabs = widget.openOnCategories
+      ? [LiveTvTab.categories, LiveTvTab.guide]
+      : [LiveTvTab.guide];
 
   /// Whether any connected DVR supports Plex-style rule re-evaluation;
   /// gates the recordings tab's bolt action.
@@ -101,13 +112,28 @@ class _LiveTvScreenState extends State<LiveTvScreen>
   bool _favoritesLoaded = false;
   bool _favoritesWritable = false;
 
-  List<LiveTvChannel> get _filteredChannels => filterLiveTvChannelsForFavorites(
-    channels: _channels,
-    favoritesOnly: _showFavoritesOnly,
-    favoritesLoaded: _favoritesLoaded,
-    favorites: _favoriteChannels,
-    sourceForChannel: _sourceForChannel,
+  List<LiveTvChannel> get _filteredChannels => _mojoDedupe(
+    filterLiveTvChannelsForFavorites(
+      channels: _channels,
+      favoritesOnly: _showFavoritesOnly,
+      favoritesLoaded: _favoritesLoaded,
+      favorites: _favoriteChannels,
+      sourceForChannel: _sourceForChannel,
+    ),
   );
+
+  List<LiveTvChannel>? _mojoDedupeIn;
+  List<LiveTvChannel> _mojoDedupeOut = const [];
+
+  /// MojoPlex: one copy of a channel both servers carry (Jellyfin's first), as in Categories. Kept identical
+  /// between builds so the guide does not re-index its programs every frame.
+  List<LiveTvChannel> _mojoDedupe(List<LiveTvChannel> channels) {
+    if (identical(channels, _mojoDedupeIn)) return _mojoDedupeOut;
+    final out = dedupeMojoChannels(channels, mojoIsJellyfin(context.read<MultiServerProvider>()));
+    _mojoDedupeIn = channels;
+    _mojoDedupeOut = out.length == channels.length ? channels : out;
+    return _mojoDedupeOut;
+  }
 
   /// True when the favorites filter removed every loaded channel, so the guide
   /// tab shows an explanatory empty state instead of a bare timeline.
@@ -137,6 +163,7 @@ class _LiveTvScreenState extends State<LiveTvScreen>
 
   FocusNode _focusNodeForTab(LiveTvTab tab) => switch (tab) {
     LiveTvTab.guide => _guideTabFocusNode,
+    LiveTvTab.categories => _categoriesTabFocusNode,
     LiveTvTab.whatsOn => _whatsOnTabFocusNode,
     LiveTvTab.recordings => _recordingsTabFocusNode,
   };
@@ -156,6 +183,7 @@ class _LiveTvScreenState extends State<LiveTvScreen>
   @override
   void dispose() {
     _guideTabFocusNode.dispose();
+    _categoriesTabFocusNode.dispose();
     _whatsOnTabFocusNode.dispose();
     _recordingsTabFocusNode.dispose();
     _guideEmptyStateActionFocusNode.dispose();
@@ -174,6 +202,10 @@ class _LiveTvScreenState extends State<LiveTvScreen>
           _whatsOnTabKey.currentState?.pauseRefresh();
           _recordingsTabKey.currentState?.pauseRefresh();
           _guideTabKey.currentState?.resumeRefresh();
+        case LiveTvTab.categories:
+          _guideTabKey.currentState?.pauseRefresh();
+          _whatsOnTabKey.currentState?.pauseRefresh();
+          _recordingsTabKey.currentState?.pauseRefresh();
         case LiveTvTab.whatsOn:
           _guideTabKey.currentState?.pauseRefresh();
           _recordingsTabKey.currentState?.pauseRefresh();
@@ -283,7 +315,17 @@ class _LiveTvScreenState extends State<LiveTvScreen>
       canProcessRules = canProcessRules || dvr.supportsRuleProcessing;
     }
     return (
-      tabs: [LiveTvTab.guide, if (hasPlexServer) LiveTvTab.whatsOn, if (hasDvr) LiveTvTab.recordings],
+      tabs: [
+        if (widget.openOnCategories) ...[
+          LiveTvTab.categories,
+          LiveTvTab.guide,
+        ] else ...[
+          LiveTvTab.guide,
+          LiveTvTab.categories,
+        ],
+        if (hasPlexServer) LiveTvTab.whatsOn,
+        if (hasDvr) LiveTvTab.recordings,
+      ],
       canProcessRules: canProcessRules,
     );
   }
@@ -739,6 +781,8 @@ class _LiveTvScreenState extends State<LiveTvScreen>
           } else if (_guideShowsFavoritesEmptyState && _guideEmptyStateActionFocusNode.context != null) {
             _guideEmptyStateActionFocusNode.requestFocus();
           }
+        case LiveTvTab.categories:
+          _categoriesTabKey.currentState?.focusContent();
         case LiveTvTab.whatsOn:
           _whatsOnTabKey.currentState?.focusFirstHub();
         case LiveTvTab.recordings:
@@ -756,6 +800,7 @@ class _LiveTvScreenState extends State<LiveTvScreen>
   String _getTabLabel(LiveTvTab tab) {
     return switch (tab) {
       LiveTvTab.guide => t.liveTv.guide,
+      LiveTvTab.categories => 'Categories',
       LiveTvTab.whatsOn => t.liveTv.whatsOn,
       LiveTvTab.recordings => t.liveTv.recordings,
     };
@@ -854,9 +899,15 @@ class _LiveTvScreenState extends State<LiveTvScreen>
                 onNavigateUp: focusTabBar,
                 onBack: onTabBarBack,
               ),
+      LiveTvTab.categories => CategoriesTab(
+        key: _categoriesTabKey,
+        channels: _channels,
+        onNavigateUp: focusTabBar,
+        onBack: onTabBarBack,
+      ),
       LiveTvTab.whatsOn => WhatsOnTab(
         key: _whatsOnTabKey,
-        channels: _channels,
+        channels: _mojoDedupe(_channels),
         onNavigateUp: focusTabBar,
         onBack: onTabBarBack,
       ),

@@ -23,13 +23,11 @@ const String _supporterModeDefine = String.fromEnvironment('SUPPORTER_MODE');
 
 /// This build's [SupporterMode]. Const, so `off` builds tree-shake perk UI that
 /// is guarded by a comparison against it.
-const SupporterMode supporterBuildMode = _supporterModeDefine == 'iap'
-    ? SupporterMode.iap
-    : _supporterModeDefine == 'unlocked'
-    ? SupporterMode.unlocked
-    : _supporterModeDefine == 'msstore'
+// MojoPlex: every theme, the custom editor and the app icons are free, whatever SUPPORTER_MODE the build
+// script passes (the tvOS script passes iap) (Jim 12/9: "Can you unlock these?").
+const SupporterMode supporterBuildMode = _supporterModeDefine == 'msstore'
     ? SupporterMode.msstore
-    : SupporterMode.off;
+    : SupporterMode.unlocked;
 
 /// Whether this install shows the perks and how they unlock.
 enum SupporterAvailability {

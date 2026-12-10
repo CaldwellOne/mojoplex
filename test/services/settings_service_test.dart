@@ -388,14 +388,15 @@ void main() {
       expect(settings.read(SettingsService.audioPassthrough), isFalse);
     });
 
-    test('audio passthrough defaults on for Apple TV until the viewer turns it off (#1300)', () async {
+    test('MojoPlex: audio passthrough defaults off on Apple TV so the mpv.conf compressor applies', () async {
       final settings = await SettingsService.getInstance();
       TvDetectionService.debugSetAppleTVOverride(true);
 
-      expect(settings.read(SettingsService.audioPassthrough), isTrue);
-
-      await settings.write(SettingsService.audioPassthrough, false);
       expect(settings.read(SettingsService.audioPassthrough), isFalse);
+      expect(settings.read(SettingsService.mpvConfigText), mojoDefaultMpvConfig);
+
+      await settings.write(SettingsService.audioPassthrough, true);
+      expect(settings.read(SettingsService.audioPassthrough), isTrue);
     });
 
     test('forces auto PiP off on Apple TV even when stored enabled', () async {

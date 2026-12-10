@@ -413,7 +413,7 @@ BuildAppDebug() {
     # they are consumed by this script's plist sync, not by `build bundle`.
     cd "$FLUTTER_APPLICATION_PATH" && \
     env -u FLUTTER_BUILD_NAME -u FLUTTER_BUILD_NUMBER \
-    "$FLUTTER_BIN" build bundle \
+    "$FLUTTER_BIN" build bundle --target-platform=darwin \
       --asset-dir="$OUTDIR/App.framework/flutter_assets" \
       --no-tree-shake-icons \
       --suppress-analytics
@@ -563,7 +563,7 @@ BuildAppRelease() {
     # they are consumed by this script's plist sync, not by `build bundle`.
     cd "$FLUTTER_APPLICATION_PATH" && \
     env -u FLUTTER_BUILD_NAME -u FLUTTER_BUILD_NUMBER \
-    "$FLUTTER_BIN" build bundle \
+    "$FLUTTER_BIN" build bundle --target-platform=darwin \
       --release \
       --asset-dir="$OUTDIR/App.framework/flutter_assets" \
       --no-tree-shake-icons \
@@ -575,6 +575,8 @@ BuildAppRelease() {
   # AOT builds don't need kernel_blob.bin in flutter_assets — the compiled
   # arm64 code lives in App.framework/App itself.
   rm -f "$OUTDIR/App.framework/flutter_assets/kernel_blob.bin"
+  # own-build: the darwin bundle target packs macOS native-asset frameworks; tvOS cannot carry them.
+  rm -rf "$OUTDIR/App.framework/flutter_assets/native_assets"
 
   echo " └─Compiling AOT kernel via local engine frontend_server"
   # The snapshot under dart-sdk/bin/snapshots/ is the actual AOT-compiled one;

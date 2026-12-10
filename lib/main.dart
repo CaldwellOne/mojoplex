@@ -12,7 +12,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:provider/provider.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'connection/connection.dart';
 import 'connection/connection_bootstrap.dart';
@@ -2024,6 +2023,16 @@ class _AppShell extends StatelessWidget {
 /// below would leave global snackbars at the car's native density while the rest of the
 /// interface grew.
 Widget rootShell(Widget? child) {
+  // MojoPlex: follow the phone's text size only up to a little above normal.
+  // At the larger accessibility sizes every hub title and card name truncated
+  // ("Document...", "Console Wa...") because rows and cards are fixed width.
+  return MediaQuery.withClampedTextScaling(maxScaleFactor: kMojoMaxTextScale, child: _rootShellInner(child));
+}
+
+/// Largest system text scale MojoPlex honours (1.0 = the phone's default size).
+const double kMojoMaxTextScale = 1.15;
+
+Widget _rootShellInner(Widget? child) {
   return AppSystemUiStyle(
     child: IphoneDuoScope(
       child: FormFactorScale(
@@ -2527,7 +2536,7 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  SvgPicture.asset('assets/plezy_adaptive_foreground.svg', width: 160, height: 160),
+                  Image.asset('assets/mojoplex.png', width: 160, height: 160),
                   _buildStatusText(context),
                   const SizedBox(height: 16),
                   Center(
@@ -2550,7 +2559,7 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
       color: Theme.of(context).scaffoldBackgroundColor,
       child: Stack(
         children: [
-          Center(child: SvgPicture.asset('assets/plezy_adaptive_foreground.svg', width: 288, height: 288)),
+          Center(child: Image.asset('assets/mojoplex.png', width: 288, height: 288)),
           Positioned(left: 0, right: 0, bottom: height * 0.5 - 170, child: _buildStatusText(context)),
           Positioned(
             left: 0,

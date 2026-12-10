@@ -136,6 +136,7 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
     settings.ThemeMode.light => MonoPalette.light,
     settings.ThemeMode.dark => MonoPalette.dark,
     settings.ThemeMode.oled => MonoPalette.oled,
+    settings.ThemeMode.mojo => MonoPalette.mojo,
     settings.ThemeMode.ember => MonoPalette.ember,
     settings.ThemeMode.glacier => MonoPalette.glacier,
     settings.ThemeMode.forest => MonoPalette.forest,
@@ -254,6 +255,7 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
     settings.ThemeMode.dark => Symbols.dark_mode_rounded,
     settings.ThemeMode.oled => Symbols.contrast_rounded,
     settings.ThemeMode.system => Symbols.brightness_auto_rounded,
+    settings.ThemeMode.mojo ||
     settings.ThemeMode.ember ||
     settings.ThemeMode.glacier ||
     settings.ThemeMode.forest ||

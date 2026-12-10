@@ -18,6 +18,7 @@ import '../models/catalog/catalog_item.dart';
 import '../navigation/main_screen_scope.dart';
 import '../providers/catalog_sources_provider.dart';
 import '../providers/explore_provider.dart';
+import '../providers/seerr_account_provider.dart';
 import '../services/catalog/catalog_source.dart';
 import '../services/settings_service.dart';
 import '../utils/platform_detector.dart';
@@ -36,6 +37,7 @@ import '../widgets/toolbar_scrim.dart';
 import '../widgets/tv_browse_rail.dart';
 import '../widgets/tv_spotlight_scaffold.dart';
 import 'catalog_search_screen.dart';
+import 'requests_screen.dart';
 import 'libraries/state_messages.dart';
 
 /// The Explore tab: watchlist + discover rows from the active external
@@ -314,6 +316,7 @@ class ExploreScreenState extends State<ExploreScreen>
           key: _actionBarKey,
           onNavigateDown: searchFocusNode.requestFocus,
           actions: [
+            if (_seerrConnected) _requestsAction(),
             FocusableAction(icon: Symbols.refresh_rounded, tooltip: t.common.refresh, onPressed: manualRefresh),
           ],
         ),
@@ -447,6 +450,17 @@ class ExploreScreenState extends State<ExploreScreen>
     return null;
   }
 
+  // MojoPlex: entry to the Seerr Requests screen.
+  bool get _seerrConnected => context.watch<SeerrAccountProvider?>()?.isConnected ?? false;
+
+  FocusableAction _requestsAction({Color? iconColor}) => FocusableAction(
+    debugLabel: 'ExploreRequests',
+    icon: Symbols.inbox_rounded,
+    iconColor: iconColor,
+    tooltip: 'Requests',
+    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RequestsScreen())),
+  );
+
   Widget _buildTvToolbar(CatalogSourcesProvider sources) {
     final active = sources.activeSource;
     final foregroundColor = Theme.of(context).colorScheme.onSurface;
@@ -485,6 +499,7 @@ class ExploreScreenState extends State<ExploreScreen>
                     context,
                   ).push(MaterialPageRoute<void>(builder: (_) => CatalogSearchScreen(source: active))),
                 ),
+              if (_seerrConnected) _requestsAction(iconColor: foregroundColor),
               FocusableAction(
                 icon: Symbols.refresh_rounded,
                 iconColor: foregroundColor,

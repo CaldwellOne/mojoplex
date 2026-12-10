@@ -281,13 +281,9 @@ class _AuthScreenState extends State<AuthScreen> {
                           mainAxisAlignment: .center,
                           crossAxisAlignment: .center,
                           children: [
-                            Image.asset('assets/plezy.png', width: 120, height: 120),
+                            Image.asset('assets/mojoplex.png', width: 150, height: 150),
                             const SizedBox(height: 24),
-                            Text(
-                              t.app.title,
-                              style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: .bold),
-                              textAlign: TextAlign.center,
-                            ),
+                            _mojoPlexWordmark(context),
                           ],
                         ),
                       ),
@@ -310,13 +306,9 @@ class _AuthScreenState extends State<AuthScreen> {
                       mainAxisSize: .min,
                       crossAxisAlignment: .stretch,
                       children: [
-                        Image.asset('assets/plezy.png', width: 120, height: 120),
+                        Image.asset('assets/mojoplex.png', width: 150, height: 150),
                         const SizedBox(height: 24),
-                        Text(
-                          t.app.title,
-                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: .bold),
-                          textAlign: TextAlign.center,
-                        ),
+                        _mojoPlexWordmark(context),
                         const SizedBox(height: 48),
                         _buildAuthBody(),
                       ],
@@ -585,4 +577,23 @@ class _DebugTokenDialogState extends State<_DebugTokenDialog> with ControllerDis
       ],
     );
   }
+}
+
+/// "Mojo" in the text colour and "Plex" in the accent, like the Top Shelf banner.
+Widget _mojoPlexWordmark(BuildContext context) {
+  final theme = Theme.of(context);
+  final style = theme.textTheme.headlineMedium?.copyWith(fontWeight: .bold);
+  return Text.rich(
+    TextSpan(
+      style: style,
+      children: [
+        const TextSpan(text: 'Mojo'),
+        TextSpan(
+          text: 'Plex',
+          style: TextStyle(color: theme.colorScheme.primary),
+        ),
+      ],
+    ),
+    textAlign: TextAlign.center,
+  );
 }

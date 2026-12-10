@@ -1701,7 +1701,7 @@ void main() {
       expect(hubs.single.items, hasLength(7));
       // Library prefetch (music detection) + the promoted hubs — no
       // per-library hub calls without a music section.
-      expect(captured.map((uri) => uri.path), ['/library/sections', '/hubs/promoted']);
+      expect(captured.map((uri) => uri.path), ['/library/sections', '/hubs/promoted', '/playlists']);
       expect(
         captured.singleWhere((uri) => uri.path == '/hubs/promoted').queryParameters['count'],
         defaultHubPreviewLimit.toString(),

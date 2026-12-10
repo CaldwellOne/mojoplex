@@ -31,6 +31,7 @@ const _builtIns = [
 ];
 
 const _presets = [
+  settings.ThemeMode.mojo,
   settings.ThemeMode.ember,
   settings.ThemeMode.glacier,
   settings.ThemeMode.forest,

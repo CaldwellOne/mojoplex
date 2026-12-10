@@ -5,17 +5,13 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Plezy</string>
+	<string>MojoPlex</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
-	<!-- tvOS takes CFBundleAlternateIcons as an array of icon names. The asset catalog compiler
-	     only writes iOS's dictionary form, which App Store Connect rejects for tvOS (ITMS-90471),
-	     so the alternates are listed here; the compiler still adds CFBundlePrimaryIcon. -->
 	<key>CFBundleIcons</key>
 	<dict>
 		<key>CFBundleAlternateIcons</key>
 		<array>
-			<!-- BEGIN generated tvOS alternate icons (scripts/codegen/generate_app_icons.py); do not edit -->
 			<string>AppIcon-midnight</string>
 			<string>AppIcon-ember</string>
 			<string>AppIcon-paper</string>
@@ -39,7 +35,6 @@
 			<string>AppIcon-strata</string>
 			<string>AppIcon-facet</string>
 			<string>AppIcon-tilde</string>
-			<!-- END generated tvOS alternate icons -->
 		</array>
 	</dict>
 	<key>CFBundleIdentifier</key>
@@ -47,28 +42,26 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Plezy</string>
+	<string>MojoPlex</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
-	<key>CFBundleVersion</key>
-	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.edde746.plezy.play</string>
+			<string>com.caldwellone.mojoplex.play</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>plezy</string>
 			</array>
 		</dict>
 	</array>
-	<!-- plezy:// links reach Dart through DeepLinkPlugin (com.plezy/deep_link);
-	     Flutter's router must not also push them as named routes. -->
+	<key>CFBundleVersion</key>
+	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>FlutterDeepLinkingEnabled</key>
 	<false/>
 	<key>GCSupportedGameControllers</key>
@@ -88,9 +81,6 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
-	<!-- canOpenURL returns false for undeclared schemes, which both blocks the
-	     external-player handoff and hides the players from Settings. youtube
-	     decides whether Explore can hand a trailer to the YouTube app. -->
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>vlc</string>

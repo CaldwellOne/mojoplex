@@ -51,6 +51,7 @@ enum ThemeMode {
   light,
   dark,
   oled,
+  mojo,
   ember,
   glacier,
   forest,
@@ -61,7 +62,7 @@ enum ThemeMode {
   /// The presets and Custom are Supporter perks; the built-ins are free in
   /// every build.
   bool get isSupporterPerk => switch (this) {
-    system || light || dark || oled => false,
+    system || light || dark || oled || mojo => false,
     ember || glacier || forest || plum || paper || custom => true,
   };
 }
@@ -489,7 +490,8 @@ class _UseExternalPlayerPref extends Pref<bool> {
 class _AudioPassthroughPref extends Pref<bool> {
   const _AudioPassthroughPref() : super('audio_passthrough');
   @override
-  bool get resolvedDefault => PlatformDetector.isAppleTV() || (Platform.isAndroid && PlatformDetector.isTV());
+  // MojoPlex: off on Apple TV so the mpv.conf compressor shapes the sound (Jim 12/8-12/9).
+  bool get resolvedDefault => Platform.isAndroid && PlatformDetector.isTV();
 
   @override
   bool readFrom(BaseSharedPreferencesService svc) {
@@ -541,6 +543,12 @@ String _legacyMpvEntriesToText(List<dynamic> entries) {
   return lines.join('\n');
 }
 
+/// MojoPlex: the sound Jim tuned in Plezy on 12/8 ("I think that may have done the trick"): a compressor that
+/// lifts quiet dialogue the way Plex's Boost Voices (speechnorm) does, with Audio Passthrough off so mpv's
+/// filter sees the audio. Used until the viewer saves their own mpv.conf.
+const String mojoDefaultMpvConfig =
+    'af=acompressor=threshold=-34dB:ratio=4:knee=6dB:attack=30:release=300:makeup=15dB:link=maximum';
+
 class _MpvConfigTextPref extends StringPref {
   const _MpvConfigTextPref() : super('mpv_config_text');
 
@@ -557,7 +565,7 @@ class _MpvConfigTextPref extends StringPref {
     if (text != null) return text;
 
     final legacyJson = svc.readNullableString(_legacyMpvConfigEntriesKey);
-    if (legacyJson == null) return '';
+    if (legacyJson == null) return mojoDefaultMpvConfig;
 
     try {
       final migrated = _legacyMpvEntriesToText(json.decode(legacyJson) as List<dynamic>);
@@ -654,6 +662,34 @@ class SettingsService extends BaseSharedPreferencesService {
   static const seekTimeLarge = IntPref('seek_time_large', defaultValue: 30);
   static const rewindOnResume = IntPref('rewind_on_resume');
   static const showHeroSection = BoolPref('show_hero_section', defaultValue: true);
+  // MojoPlex: user home-row arrangement (see utils/home_row_layout.dart).
+  static const homeRowOrder = StringListPref('mojo_home_row_order');
+  static const homeRowHidden = StringListPref('mojo_home_row_hidden');
+  // MojoPlex: Live TV categories arranged by the user (see services/mojo/mojo_category_layout.dart).
+  static const mojoCategoryOrder = StringListPref('mojo_category_order');
+  static const mojoCategoryHidden = StringListPref('mojo_category_hidden');
+  static const mojoCategoryFavorites = StringListPref('mojo_category_favorites');
+  static const mojoChannelFavorites = StringListPref('mojo_channel_favorites');
+  static const mojoChannelHidden = StringListPref('mojo_channel_hidden');
+  static const mojoTeamFavorites = StringListPref('mojo_team_favorites');
+  // MojoPlex: the viewer's home TV market ("Norfolk"), listed first under Local Stations; '' = not chosen.
+  static const mojoLocalMarket = StringPref('mojo_local_market', defaultValue: '');
+  static const mojoTeamHidden = StringListPref('mojo_team_hidden');
+  // MojoPlex: Seerr suggestion filters (see services/seerr/seerr_filters.dart).
+  static const seerrEnglishOnly = BoolPref('mojo_seerr_english_only', defaultValue: false);
+  static const seerrMinRating = IntPref('mojo_seerr_min_rating', defaultValue: 0);
+  static const seerrMaxAgeYears = IntPref('mojo_seerr_max_age_years', defaultValue: 0);
+  // MojoPlex: optional Sonarr/Radarr queue pages (see services/arr/arr_queue_client.dart).
+  // Keys are credentials: not in the reset/export groups below.
+  static const sonarrUrl = StringPref('mojo_sonarr_url');
+  static const sonarrApiKey = StringPref('mojo_sonarr_api_key');
+  static const radarrUrl = StringPref('mojo_radarr_url');
+  static const radarrApiKey = StringPref('mojo_radarr_api_key');
+  // MojoPlex: per-library Recommended-tab arrangement, keyed by library globalKey.
+  static StringListPref libraryRowOrderPref(String libraryGlobalKey) =>
+      StringListPref('mojo_lib_row_order_$libraryGlobalKey');
+  static StringListPref libraryRowHiddenPref(String libraryGlobalKey) =>
+      StringListPref('mojo_lib_row_hidden_$libraryGlobalKey');
   static const tvFullCardLayout = BoolPref('tv_full_card_layout', defaultValue: false);
   static const focusGlow = BoolPref('focus_glow', defaultValue: true);
   static const useGlobalHubs = BoolPref('use_global_hubs', defaultValue: true);
@@ -949,9 +985,10 @@ class SettingsService extends BaseSharedPreferencesService {
 
   static final maxVolume = IntPref('max_volume', defaultValue: 100, transform: (v) => v.clamp(100, 300));
   static final downmixCenterBoost = IntPref('downmix_center_boost', transform: (v) => v.clamp(0, 12));
+  // MojoPlex: 110 by default so subtitles sit in the black bar under letterboxed video (Jim 12/9).
   // mpv's sub-pos range: values above 100 move subtitles further down than
   // their default bottom margin (#2331). ExoPlayer still caps at 100.
-  static final subtitlePosition = IntPref('subtitle_position', defaultValue: 100, transform: (v) => v.clamp(0, 150));
+  static final subtitlePosition = IntPref('subtitle_position', defaultValue: 110, transform: (v) => v.clamp(0, 150));
   static final defaultPlaybackSpeed = DoublePref(
     'default_playback_speed',
     defaultValue: 1.0,
@@ -982,7 +1019,7 @@ class SettingsService extends BaseSharedPreferencesService {
   static final syncOffsetScope = PlayerSettingScopePref('sync_offset_scope', [audioSyncOffset, subtitleSyncOffset]);
   static final displaySwitchDelay = IntPref('display_switch_delay', transform: (v) => v.clamp(0, 10));
 
-  static ThemeMode _tvAwareThemeModeDefault() => PlatformDetector.isTV() ? ThemeMode.oled : ThemeMode.system;
+  static ThemeMode _tvAwareThemeModeDefault() => ThemeMode.mojo;
   static const themeMode = EnumPref<ThemeMode>(
     'theme_mode',
     values: ThemeMode.values,
@@ -1494,6 +1531,19 @@ class SettingsService extends BaseSharedPreferencesService {
     seekTimeSmall,
     seekTimeLarge,
     showHeroSection,
+    homeRowOrder,
+    homeRowHidden,
+    mojoCategoryOrder,
+    mojoCategoryHidden,
+    mojoCategoryFavorites,
+    mojoChannelFavorites,
+    mojoChannelHidden,
+    mojoTeamFavorites,
+    mojoLocalMarket,
+    mojoTeamHidden,
+    seerrEnglishOnly,
+    seerrMinRating,
+    seerrMaxAgeYears,
     sleepTimerDuration,
     audioSyncOffset,
     subtitleSyncOffset,

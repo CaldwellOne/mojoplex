@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../media/ids.dart';
 
+import '../media/library_query.dart';
 import '../media/media_hub.dart';
 import '../media/media_item.dart';
 import '../media/media_item_merge.dart';
@@ -688,6 +689,8 @@ class DataAggregationService {
           if (libraryHubs.cancelled) legCancelledServerIds.add(serverId);
           hubs = libraryHubs.hubs;
         }
+        // MojoPlex: each video playlist is a Home row too (Jim 12/9); Arrange home rows moves or hides it.
+        hubs = [...hubs, ...await _mojoPlaylistHubs(client, serverId, limit: hubItemLimit)];
         final processed = _postProcessHubs(hubs, serverId: ServerId(serverId), hiddenLibraryKeys: hiddenLibraryKeys);
         final scope = client.cacheServerId;
         observedRows.addAll([
@@ -789,6 +792,38 @@ class DataAggregationService {
     await Future.wait([for (var i = 0; i < concurrency && i < visible.length; i++) worker()]);
 
     return (hubs: [for (final list in results) ...list], succeeded: succeeded, failed: failed, cancelled: cancelled);
+  }
+
+  /// MojoPlex: one row per video playlist on [client], in the server's order. Best effort: a failure
+  /// costs only the playlist rows, never the server's other rows.
+  Future<List<MediaHub>> _mojoPlaylistHubs(MediaServerClient client, String serverId, {required int limit}) async {
+    try {
+      final playlists = (await client.fetchPlaylistsPage(playlistType: 'video', start: 0, size: 50)).items;
+      Future<LibraryPage<MediaItem>?> itemsOf(String id) async {
+        try {
+          return await client.fetchPlaylistPage(id, start: 0, size: limit);
+        } catch (_) {
+          return null;
+        }
+      }
+
+      final pages = await Future.wait([for (final p in playlists) itemsOf(p.id)]);
+      return [
+        for (var i = 0; i < playlists.length; i++)
+          if (pages[i] case final page? when page.items.isNotEmpty)
+            MediaHub(
+              id: 'mojo.playlist.${playlists[i].id}',
+              title: playlists[i].title,
+              type: 'mixed',
+              items: page.items,
+              size: page.items.length,
+              serverId: serverId,
+            ),
+      ];
+    } catch (e) {
+      if (!_isCancellation(e)) appLogger.w('MojoPlex: playlist rows failed', error: e);
+      return const [];
+    }
   }
 
   /// Filter hidden-library items and drop empty hubs.

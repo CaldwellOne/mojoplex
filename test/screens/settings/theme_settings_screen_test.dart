@@ -186,7 +186,7 @@ void main() {
     await SettingsService.instance.write(SettingsService.themeMode, settings.ThemeMode.forest);
     final harness = await _pumpPicker(tester, SupporterAvailability.purchasable);
 
-    expect(_isChecked(settings.ThemeMode.system), isTrue);
+    expect(_isChecked(settings.ThemeMode.mojo), isTrue);
     expect(_isChecked(settings.ThemeMode.forest), isFalse);
     expect(harness.stored, settings.ThemeMode.forest);
     expect(find.descendant(of: _tile(settings.ThemeMode.forest), matching: _savedMarker), findsOneWidget);
@@ -237,7 +237,7 @@ void main() {
   testWidgets('with a D-pad and a locked saved perk the picker opens on System, which paints', (tester) async {
     await SettingsService.instance.write(SettingsService.themeMode, settings.ThemeMode.glacier);
     await _pumpPicker(tester, SupporterAvailability.purchasable, viaKeyboard: true);
-    expect(_focusedTile(), settings.ThemeMode.system);
+    expect(_focusedTile(), settings.ThemeMode.mojo);
   });
 
   testWidgets('on TV a locked saved perk shows the TV default, OLED, selected and focused', (tester) async {
@@ -246,9 +246,9 @@ void main() {
     await SettingsService.instance.write(SettingsService.themeMode, settings.ThemeMode.glacier);
     final harness = await _pumpPicker(tester, SupporterAvailability.purchasable, viaKeyboard: true);
 
-    expect(_isChecked(settings.ThemeMode.oled), isTrue);
+    expect(_isChecked(settings.ThemeMode.mojo), isTrue);
     expect(_isChecked(settings.ThemeMode.system), isFalse);
-    expect(_focusedTile(), settings.ThemeMode.oled);
+    expect(_focusedTile(), settings.ThemeMode.mojo);
     expect(find.descendant(of: _tile(settings.ThemeMode.glacier), matching: _savedMarker), findsOneWidget);
     expect(harness.stored, settings.ThemeMode.glacier);
   });

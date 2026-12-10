@@ -944,6 +944,16 @@ class _LibrariesScreenState extends State<LibrariesScreen>
           tooltip: t.libraries.shuffleLibrary,
           onPressed: () => unawaited(MediaListPlaybackLauncher.shuffleLibrary(context, selectedLibrary)),
         ),
+      if (currentTabType == LibraryTabType.recommended)
+        FocusableAction(
+          debugLabel: 'libraries_arrange_rows',
+          icon: Symbols.view_agenda_rounded,
+          tooltip: 'Arrange rows',
+          onPressed: () {
+            final tab = _recommendedTabKey.currentState;
+            if (tab is RecommendedRowsArranger) (tab as RecommendedRowsArranger).openArrangeSheet();
+          },
+        ),
       if (collapseSecondaryActions)
         _buildToolbarMenuAction()
       else

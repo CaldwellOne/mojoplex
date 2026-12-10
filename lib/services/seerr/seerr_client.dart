@@ -10,6 +10,7 @@ import '../../models/seerr/seerr_media.dart';
 import '../../models/seerr/seerr_page.dart';
 import '../../models/seerr/seerr_public_settings.dart';
 import '../../models/seerr/seerr_request.dart';
+import '../../models/seerr/seerr_request_entry.dart';
 import '../../models/seerr/seerr_service.dart';
 import '../../models/seerr/seerr_session.dart';
 import '../../models/seerr/seerr_user.dart';
@@ -18,6 +19,7 @@ import '../trackers/future_coalescer.dart';
 import 'seerr_auth_service.dart';
 import 'seerr_constants.dart';
 import 'seerr_exceptions.dart';
+import 'seerr_filters.dart';
 import 'seerr_http_client.dart';
 
 /// Supplies the profile's current Plex account token at silent-re-auth time,
@@ -140,17 +142,18 @@ class SeerrClient {
   /// here comes from the instance/user locale, which already wins over the
   /// query value, so omitting it costs nothing.
   Future<SeerrPage<SeerrMedia>> getPopularMovies({int page = 1}) =>
-      _mediaPage('/discover/movies', page, 'movie', localized: false);
+      _mediaPage('/discover/movies', page, 'movie', localized: false, serverFilters: true);
 
   /// `/discover/tv` — popular series. Unlocalized for the same reason as
   /// [getPopularMovies].
   Future<SeerrPage<SeerrMedia>> getPopularTv({int page = 1}) =>
-      _mediaPage('/discover/tv', page, 'tv', localized: false);
+      _mediaPage('/discover/tv', page, 'tv', localized: false, serverFilters: true);
 
   Future<SeerrPage<SeerrMedia>> getUpcomingMovies({int page = 1}) =>
-      _mediaPage('/discover/movies/upcoming', page, 'movie');
+      _mediaPage('/discover/movies/upcoming', page, 'movie', unreleased: true);
 
-  Future<SeerrPage<SeerrMedia>> getUpcomingTv({int page = 1}) => _mediaPage('/discover/tv/upcoming', page, 'tv');
+  Future<SeerrPage<SeerrMedia>> getUpcomingTv({int page = 1}) =>
+      _mediaPage('/discover/tv/upcoming', page, 'tv', unreleased: true);
 
   /// `/discover/trending` — mixed movies/TV/people; person entries are
   /// dropped.
@@ -174,21 +177,43 @@ class SeerrClient {
   /// [localized] adds the app locale as `language`. Only the two paged
   /// discover routes opt out; everywhere else Seerr treats it as the display
   /// language, which is what we want.
+  ///
+  /// MojoPlex: every shelf here is a suggestion shelf, so the user's
+  /// [SeerrFilters] apply: as query parameters where Seerr supports them
+  /// ([serverFilters], the two Popular routes) and on the results always.
   Future<SeerrPage<SeerrMedia>> _mediaPage(
     String path,
     int page,
     String? coerceMediaType, {
     bool localized = true,
+    bool serverFilters = false,
+    bool unreleased = false,
   }) async {
-    final data = await _request('GET', path, query: {'page': page, if (localized) 'language': _language});
-    return _parseMediaPage(data, coerceMediaType);
+    final filters = SeerrFilters.current();
+    final data = await _request(
+      'GET',
+      path,
+      query: {
+        'page': page,
+        if (localized) 'language': _language,
+        if (serverFilters && !filters.isOff) ...filters.discoverQuery(tv: coerceMediaType == 'tv'),
+      },
+    );
+    return _parseMediaPage(data, coerceMediaType, filters: filters, unreleased: unreleased);
   }
 
-  SeerrPage<SeerrMedia> _parseMediaPage(dynamic data, String? coerceMediaType) {
+  SeerrPage<SeerrMedia> _parseMediaPage(
+    dynamic data,
+    String? coerceMediaType, {
+    SeerrFilters? filters,
+    bool unreleased = false,
+  }) {
     return SeerrPage<SeerrMedia>.fromJson(data as Map<String, dynamic>, (item) {
       final mediaType = item['mediaType'] as String? ?? coerceMediaType;
       if (mediaType != 'movie' && mediaType != 'tv') return null;
-      return SeerrMedia.fromJson({...item, 'mediaType': mediaType});
+      final media = SeerrMedia.fromJson({...item, 'mediaType': mediaType});
+      if (filters != null && !filters.isOff && !filters.keeps(media, unreleased: unreleased)) return null;
+      return media;
     });
   }
 
@@ -208,6 +233,55 @@ class SeerrClient {
   Future<SeerrRequest> createRequest(SeerrRequestPayload payload) async {
     final data = await _request('POST', '/request', body: payload.toJson());
     return SeerrRequest.fromJson(data as Map<String, dynamic>);
+  }
+
+  // ---------- Requests list (MojoPlex) ----------
+
+  /// `GET /request`, newest first. One page of [take] rows from [skip].
+  Future<SeerrPage<SeerrRequestEntry>> getRequests({int take = 20, int skip = 0}) async {
+    final data = await _request(
+      'GET',
+      '/request',
+      query: {'take': take, 'skip': skip, 'sort': 'added', 'filter': 'all'},
+    );
+    final map = data as Map<String, dynamic>;
+    final info = map['pageInfo'] is Map<String, dynamic> ? map['pageInfo'] as Map<String, dynamic> : const {};
+    final results = map['results'];
+    final items = [
+      if (results is List)
+        for (final r in results)
+          if (r is Map<String, dynamic>) SeerrRequestEntry.fromJson(r),
+    ];
+    final total = (info['results'] as num?)?.toInt();
+    return SeerrPage(
+      items: items,
+      hasMore: total != null ? skip + items.length < total : items.length >= take,
+      totalResults: total,
+    );
+  }
+
+  /// Approve a pending request. Needs the manage-requests permission.
+  Future<void> approveRequest(int id) async {
+    await _request('POST', '/request/$id/approve');
+  }
+
+  /// Decline a pending request. Needs the manage-requests permission.
+  Future<void> declineRequest(int id) async {
+    await _request('POST', '/request/$id/decline');
+  }
+
+  /// Title, year and poster for a request row.
+  Future<SeerrRequestTitle> getRequestTitle(SeerrRequestEntry entry) async {
+    final tmdbId = entry.tmdbId;
+    if (tmdbId == null) return const SeerrRequestTitle(title: 'Unknown title');
+    final d = entry.isMovie ? await getMovie(tmdbId) : await getTv(tmdbId);
+    final date = d.releaseDate ?? d.firstAirDate;
+    final title = d.title ?? d.name ?? d.originalTitle ?? d.originalName;
+    return SeerrRequestTitle(
+      title: title == null || title.isEmpty ? 'Unknown title' : title,
+      year: date != null && date.length >= 4 ? int.tryParse(date.substring(0, 4)) : null,
+      posterPath: d.posterPath,
+    );
   }
 
   // ---------- Sonarr / Radarr options (request sheet advanced pickers) ----------

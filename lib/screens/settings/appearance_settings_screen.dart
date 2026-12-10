@@ -1,3 +1,5 @@
+import '../../providers/explore_provider.dart';
+import '../../utils/mojo_watchlist_row.dart';
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
@@ -5,7 +7,9 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 import '../../i18n/strings.g.dart';
+import '../../media/media_hub.dart';
 import '../../providers/catalog_sources_provider.dart';
+import '../../providers/discover_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../services/settings_service.dart' hide ThemeMode;
 import '../../focus/focusable_slider.dart';
@@ -18,6 +22,7 @@ import '../../widgets/settings_page.dart';
 import '../../widgets/settings_builder.dart';
 import '../../widgets/settings_section.dart';
 import 'app_icon_setting.dart';
+import 'home_rows_sheet.dart';
 import 'settings_utils.dart';
 import 'theme_settings_screen.dart';
 
@@ -115,6 +120,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
                 title: t.settings.showHeroSection,
                 subtitle: t.settings.showHeroSectionDescription,
               ),
+            _homeRowsTile(context),
             _continueWatchingActionSelector(),
             _episodeActionSelector(),
             SettingSwitchTile(
@@ -185,6 +191,31 @@ class AppearanceSettingsScreen extends StatelessWidget {
         ),
         const SizedBox(height: 24),
       ],
+    );
+  }
+
+  // MojoPlex: opens the home-row arranger over this screen's sheet host.
+  Widget _homeRowsTile(BuildContext context) {
+    return SettingNavigationTile(
+      icon: Symbols.view_agenda_rounded,
+      title: 'Arrange home rows',
+      subtitle: 'Reorder or hide rows on Home',
+      onTap: () {
+        ExploreProvider? explore;
+        try {
+          explore = context.read<ExploreProvider>();
+        } catch (_) {}
+        final hubs = withMojoWatchlist(
+          context.read<DiscoverProvider?>()?.hubs ?? const <MediaHub>[],
+          mojoWatchlistHub(explore),
+        );
+        OverlaySheetController.showAdaptive(
+          context,
+          isScrollControlled: true,
+          showDragHandle: true,
+          builder: (_) => HomeRowsSheet(hubs: hubs),
+        );
+      },
     );
   }
 

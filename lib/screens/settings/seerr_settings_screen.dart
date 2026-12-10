@@ -8,7 +8,10 @@ import '../../i18n/strings.g.dart';
 import '../../models/seerr/seerr_session.dart';
 import '../../providers/seerr_account_provider.dart';
 import '../../utils/dialogs.dart';
+import '../../services/settings_service.dart';
 import '../../widgets/app_icon.dart';
+import '../../widgets/setting_tile.dart';
+import 'settings_utils.dart';
 import '../../widgets/focusable_list_tile.dart';
 import '../../widgets/settings_page.dart';
 import '../../widgets/settings_section.dart';
@@ -67,6 +70,43 @@ class SeerrSettingsScreen extends StatelessWidget {
                   leading: const AppIcon(Symbols.dns_rounded, fill: 1),
                   title: Text(session.instanceLabel.isNotEmpty ? session.instanceLabel : t.seerr.instance),
                   subtitle: Text(session.baseUrl),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            // MojoPlex: what to leave out of the suggestion shelves.
+            SettingsGroup(
+              title: 'Suggestions',
+              children: [
+                const SettingSwitchTile(
+                  pref: SettingsService.seerrEnglishOnly,
+                  icon: Symbols.translate_rounded,
+                  title: 'English only',
+                  subtitle: 'Hide titles originally made in another language',
+                ),
+                SettingSelectionTile<int>(
+                  pref: SettingsService.seerrMinRating,
+                  icon: Symbols.star_rounded,
+                  title: 'Minimum rating',
+                  subtitleBuilder: (v) => v <= 0 ? 'Any rating' : '$v or higher (TMDB)',
+                  options: const [
+                    DialogOption(value: 0, title: 'Any rating'),
+                    DialogOption(value: 5, title: '5 or higher'),
+                    DialogOption(value: 6, title: '6 or higher'),
+                    DialogOption(value: 7, title: '7 or higher'),
+                  ],
+                ),
+                SettingSelectionTile<int>(
+                  pref: SettingsService.seerrMaxAgeYears,
+                  icon: Symbols.calendar_month_rounded,
+                  title: 'How recent',
+                  subtitleBuilder: (v) => v <= 0 ? 'Any year' : 'Last $v years',
+                  options: const [
+                    DialogOption(value: 0, title: 'Any year'),
+                    DialogOption(value: 5, title: 'Last 5 years'),
+                    DialogOption(value: 10, title: 'Last 10 years'),
+                    DialogOption(value: 20, title: 'Last 20 years'),
+                  ],
                 ),
               ],
             ),

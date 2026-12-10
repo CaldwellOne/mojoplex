@@ -1,3 +1,5 @@
+import 'settings/home_rows_sheet.dart';
+import '../widgets/overlay_sheet.dart';
 import 'dart:async';
 import '../media/ids.dart';
 import 'dart:io' show Platform;
@@ -28,6 +30,8 @@ import '../widgets/rasterized_gradient.dart';
 import '../widgets/toolbar_scrim.dart';
 import '../widgets/system_clock.dart';
 import '../providers/discover_provider.dart';
+import '../providers/explore_provider.dart';
+import '../utils/mojo_watchlist_row.dart';
 import '../providers/multi_server_provider.dart';
 import '../providers/watch_state_store.dart';
 import '../widgets/hub_section.dart';
@@ -52,6 +56,8 @@ import '../i18n/strings.g.dart';
 import '../utils/app_logger.dart';
 import '../utils/dialogs.dart';
 import '../utils/formatters.dart';
+import '../utils/home_row_layout.dart';
+import 'livetv/mojo_category_strip.dart';
 import '../utils/hub_icons.dart';
 import '../utils/media_navigation_helper.dart';
 import '../utils/provider_extensions.dart';
@@ -89,7 +95,64 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   int _seenLoadGeneration = 0;
 
   List<MediaItem> get _onDeck => _discover.onDeck;
-  List<MediaHub> get _hubs => _discover.hubs;
+  // MojoPlex: the user's row order/hidden rows applied on top of the
+  // provider's hubs. Memoized so list identity only changes when an input does.
+  List<MediaHub> get _hubs {
+    final svc = SettingsService.instance;
+    final watchlist = _watchlistHub;
+    final raw = _discover.hubs;
+    final order = svc.read(SettingsService.homeRowOrder);
+    final hidden = svc.read(SettingsService.homeRowHidden);
+    final memo = _layoutMemo;
+    if (memo != null &&
+        identical(memo.$1, raw) &&
+        identical(memo.$2, order) &&
+        identical(memo.$3, hidden) &&
+        identical(_layoutWatchlist, watchlist)) {
+      return memo.$4;
+    }
+    final out = applyHomeRowLayout(withMojoWatchlist(raw, watchlist), order, hidden.toSet());
+    _layoutMemo = (raw, order, hidden, out);
+    _layoutWatchlist = watchlist;
+    return out;
+  }
+
+  // MojoPlex: the watchlist row, rebuilt only when Explore's rows change.
+  ExploreProvider? _explore;
+  MediaHub? _watchlistHub;
+  MediaHub? _layoutWatchlist;
+
+  void _openArrangeRows() {
+    OverlaySheetController.showAdaptive(
+      context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => HomeRowsSheet(hubs: withMojoWatchlist(_discover.hubs, _watchlistHub)),
+    );
+  }
+
+  void _onExploreChanged() {
+    if (!mounted) return;
+    final next = mojoWatchlistHub(_explore);
+    final prev = _watchlistHub;
+    if (identical(prev?.items, next?.items) && prev?.title == next?.title) return;
+    setState(() {
+      _watchlistHub = next;
+      _updateHubKeys();
+    });
+  }
+
+  (List<MediaHub>, List<String>, List<String>, List<MediaHub>)? _layoutMemo;
+  late final Listenable _homeRowLayoutListenable = SettingsService.instance.listenableOfAll(const [
+    SettingsService.homeRowOrder,
+    SettingsService.homeRowHidden,
+  ]);
+
+  void _onHomeRowLayoutChanged() {
+    if (!mounted) return;
+    setState(_updateHubKeys);
+  }
+
   bool get _hasMoreContinueWatching => _discover.hasMoreContinueWatching;
   bool get _isLoading => _discover.isLoading;
   bool get _areHubsLoading => _discover.areHubsLoading;
@@ -398,6 +461,15 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _discover = context.read<DiscoverProvider>();
     _seenLoadGeneration = _discover.loadGeneration;
     _discover.addListener(_onDiscoverChanged);
+    _homeRowLayoutListenable.addListener(_onHomeRowLayoutChanged);
+    try {
+      _explore = context.read<ExploreProvider>();
+    } catch (_) {
+      _explore = null;
+    }
+    _explore?.addListener(_onExploreChanged);
+    _watchlistHub = mojoWatchlistHub(_explore);
+    if (_explore != null && _explore!.rowHubs.isEmpty && !_explore!.isLoading) unawaited(_explore!.load());
     _updateHubKeys();
     unawaited(_discover.load());
     _startAutoScroll();
@@ -515,6 +587,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   @override
   void dispose() {
     _discover.removeListener(_onDiscoverChanged);
+    _explore?.removeListener(_onExploreChanged);
+    _homeRowLayoutListenable.removeListener(_onHomeRowLayoutChanged);
     WidgetsBinding.instance.removeObserver(this);
     _autoScrollTimer?.cancel();
     _indicatorTimer?.cancel();
@@ -887,6 +961,12 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                 onNavigateDown: _focusContentFromAppBar,
                 actions: [
                   FocusableAction(icon: Symbols.refresh_rounded, iconColor: foregroundColor, onPressed: manualRefresh),
+                  // MojoPlex: arrange Home rows right from Home (Jim 12/9).
+                  FocusableAction(
+                    icon: Symbols.view_agenda_rounded,
+                    iconColor: foregroundColor,
+                    onPressed: _openArrangeRows,
+                  ),
                   // Watch Together
                   FocusableAction(
                     onPressed: openWatchTogether,
@@ -1046,6 +1126,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                   ),
 
                 // Recommendation Hubs (Trending, Top in Genre, etc.)
+                // MojoPlex: Mojo TV categories (Sports, Local, News...) under Continue Watching.
+                const SliverToBoxAdapter(child: MojoCategoryStrip()),
                 for (int i = 0; i < _hubs.length; i++)
                   SliverToBoxAdapter(
                     child: HubSection(

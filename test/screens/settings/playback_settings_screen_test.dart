@@ -136,6 +136,7 @@ void main() {
 
     final settings = SettingsService.instance;
     await settings.write(SettingsService.audioNormalization, true);
+    await settings.write(SettingsService.audioPassthrough, true); // MojoPlex defaults it off
     expect(settings.read(SettingsService.audioPassthrough), isTrue);
 
     await tester.pumpWidget(MaterialApp(theme: monoTheme(MonoPalette.dark), home: const PlaybackSettingsScreen()));
