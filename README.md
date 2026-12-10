@@ -1,3 +1,11 @@
+# MojoPlex
+
+MojoPlex is a personal fork of [Plezy](https://github.com/edde746/plezy) for Apple TV, iPhone and iPad, with its own theme, Live TV categories and sports pages, Seerr requests, home-row arranging and sound defaults. It is not made or endorsed by the Plezy project. Plezy's code is licensed under GPL-3.0, and so is this fork.
+
+The original Plezy README follows.
+
+---
+
 <h1>
   <img src="assets/plezy.png" alt="Plezy Logo" height="24" style="vertical-align: middle;" />
   Plezy
